@@ -45,6 +45,7 @@ INSTALLED_APPS = [
 
     'apps.accounts.apps.AccountsConfig', 
     'apps.products.apps.ProductsConfig',
+    'apps.cart.apps.CartConfig',
 ]
 
 MIDDLEWARE = [
