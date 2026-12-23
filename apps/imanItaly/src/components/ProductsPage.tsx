@@ -1,9 +1,9 @@
-
-import { Product } from './ProductCard';
-import ProductCard from './ProductCard';
+import ProductCard, { Product } from "./ProductCard";
+import type { Category } from "../api/products";
 
 interface ProductsPageProps {
   products: Product[];
+  categories: Category[];
   favorites: number[];
   onToggleFavorite: (id: number) => void;
   onAddToCart: (product: Product) => void;
@@ -13,36 +13,36 @@ interface ProductsPageProps {
   onCategoryChange: (category: string) => void;
 }
 
-const ProductsPage = ({ 
-  products, 
-  favorites, 
-  onToggleFavorite, 
+const ProductsPage = ({
+  products,
+  categories: apiCategories,
+  favorites,
+  onToggleFavorite,
   onAddToCart,
   onViewProduct,
   searchQuery,
   selectedCategory,
-  onCategoryChange
+  onCategoryChange,
 }: ProductsPageProps) => {
-  const categories = [
-    { id: 'all', name: 'همه محصولات' },
-    { id: 'تیشرت', name: 'تیشرت‌ها' },
-    { id: 'شلوار', name: 'شلوارها' },
-    { id: 'کمربند', name: 'کمربندها' },
-  ];
+  const categories = [{ id: "all", name: "همه محصولات" }, ...apiCategories];
+  const query = searchQuery.toLowerCase();
+  const categoryName = (slug: string) =>
+    apiCategories.find((c) => c.id === slug)?.name ?? "";
 
-  // Filter products based on search and category
-  const filteredProducts = products.filter(product => {
-    const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         product.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         product.category.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === 'all' || product.category === selectedCategory;
+  const filteredProducts = products.filter((product) => {
+    const matchesSearch = [
+      product.name,
+      product.description ?? "",
+      categoryName(product.category),
+    ].some((text) => text.toLowerCase().includes(query));
+    const matchesCategory =
+      selectedCategory === "all" || product.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
 
   return (
     <div className="animate-fade-in">
       <div className="flex flex-col lg:flex-row gap-8">
-        {/* Sidebar Filter */}
         <aside className="lg:w-64 space-y-6">
           <div className="bg-card p-6 rounded-xl border">
             <h3 className="font-bold text-lg mb-4">دسته‌بندی</h3>
@@ -53,8 +53,8 @@ const ProductsPage = ({
                   onClick={() => onCategoryChange(category.id)}
                   className={`w-full text-right p-3 rounded-lg transition-colors ${
                     selectedCategory === category.id
-                      ? 'bg-primary text-primary-foreground'
-                      : 'hover:bg-accent'
+                      ? "bg-primary text-primary-foreground"
+                      : "hover:bg-accent"
                   }`}
                 >
                   {category.name}
@@ -62,8 +62,6 @@ const ProductsPage = ({
               ))}
             </div>
           </div>
-
-          {/* Results Count */}
           <div className="bg-card p-4 rounded-xl border">
             <p className="text-sm text-muted-foreground">
               {filteredProducts.length} محصول یافت شد
@@ -71,13 +69,12 @@ const ProductsPage = ({
           </div>
         </aside>
 
-        {/* Products Grid */}
         <main className="flex-1">
           <div className="mb-6">
             <h1 className="text-3xl font-bold mb-2">محصولات</h1>
             {searchQuery && (
               <p className="text-muted-foreground">
-                نتایج جستجو برای: "{searchQuery}"
+                نتایج جستجو برای: «{searchQuery}»
               </p>
             )}
           </div>
@@ -93,7 +90,7 @@ const ProductsPage = ({
                   متأسفانه محصولی با این مشخصات پیدا نکردیم.
                 </p>
                 <button
-                  onClick={() => onCategoryChange('all')}
+                  onClick={() => onCategoryChange("all")}
                   className="bg-primary text-primary-foreground px-6 py-2 rounded-lg hover:bg-primary/90 transition-colors"
                 >
                   مشاهده همه محصولات

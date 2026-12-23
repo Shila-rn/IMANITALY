@@ -68,7 +68,6 @@ class ProductListView(generics.ListAPIView):
     ordering = ['-created_at']
 
     def get_queryset(self):
-
         return Product.objects.filter(
             is_active=True
         ).select_related(
@@ -76,7 +75,9 @@ class ProductListView(generics.ListAPIView):
             'brand',
         ).prefetch_related(
             'images',
+            Prefetch('variants', queryset=ProductVariant.objects.filter(is_active=True)),
         ).distinct()
+
 
 
 # ---------------------------------

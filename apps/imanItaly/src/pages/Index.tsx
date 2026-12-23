@@ -1,92 +1,113 @@
+import { useState, useEffect } from "react";
+import Header from "../components/Header";
+import Navigation from "../components/Navigation";
+import HomePage from "../components/HomePage";
+import ProductsPage from "../components/ProductsPage";
+import CartPage, { CartItem } from "../components/CartPage";
+import FavoritesPage from "../components/FavoritesPage";
+import ProfilePage from "../components/ProfilePage";
+import ProductDetailContainer from "../components/ProductDetailContainer";
+import EditProfilePage from "../components/EditProfilePage";
+import AddressesPage from "../components/AddressesPage";
+import OrderHistoryPage from "../components/OrderHistoryPage";
+import AboutPage from "../components/AboutPage";
+import { Product } from "../components/ProductCard";
+import { useCatalog } from "../hooks/useCatalog";
+import { useToast } from "@/hooks/use-toast";
 
-import { useState, useEffect } from 'react';
-import Header from '../components/Header';
-import Navigation from '../components/Navigation';
-import HomePage from '../components/HomePage';
-import ProductsPage from '../components/ProductsPage';
-import CartPage, { CartItem } from '../components/CartPage';
-import FavoritesPage from '../components/FavoritesPage';
-import ProfilePage from '../components/ProfilePage';
-import ProductDetailPage from '../components/ProductDetailPage';
-import RegistrationPage from '../components/RegistrationPage';
-import EditProfilePage from '../components/EditProfilePage';
-import AddressesPage from '../components/AddressesPage';
-import OrderHistoryPage from '../components/OrderHistoryPage';
-import AboutPage from '../components/AboutPage';
-import { Product } from '../components/ProductCard';
-import { useProducts } from '../hooks/useProducts';
-import { useToast } from '@/hooks/use-toast';
+const USER_INFO = {
+  name: "کاربر",
+  phone: "09123456789",
+  email: "user@example.com",
+};
 
 const Index = () => {
-  // Theme state
-  const [isDark, setIsDark] = useState(() => {
-    const saved = localStorage.getItem('theme');
-    return saved ? saved === 'dark' : false;
-  });
+  const [isDark, setIsDark] = useState(
+    () => localStorage.getItem("theme") === "dark",
+  );
 
-  // Data hooks
-  const { products, loading: productsLoading } = useProducts();
+  // داده‌ها از بک‌اند
+  const { products, categories, loading, error } = useCatalog();
 
-  // Page state
-  const [currentPage, setCurrentPage] = useState('home');
+  const [currentPage, setCurrentPage] = useState("home");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  
-  // Search state
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('all');
-  
-  // Cart state
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [favorites, setFavorites] = useState<number[]>([]);
-
-  // Toast hook
   const { toast } = useToast();
 
-  // Theme effect
   useEffect(() => {
-    const root = window.document.documentElement;
-    root.classList.toggle('dark', isDark);
-    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    window.document.documentElement.classList.toggle("dark", isDark);
+    localStorage.setItem("theme", isDark ? "dark" : "light");
   }, [isDark]);
 
+  const handleAddToCart = (
+    product: Product,
+    quantity = 1,
+    selectedColor?: string,
+    selectedSize?: string,
+  ) => {
+    if (!product.variantId) {
+      toast({
+        title: "ناموجود",
+        description: `${product.name} قابل سفارش نیست`,
+        variant: "destructive",
+      });
+      return;
+    }
 
-  // Handlers
-  const handleThemeToggle = () => {
-    setIsDark(!isDark);
+    // شناسه‌ی آیتم سبد همان شناسه‌ی تنوع است تا رنگ و سایزها قاطی نشوند
+    const id = product.variantId;
+    const exists = cartItems.some((item) => item.id === id);
+    const newItem = {
+      ...product,
+      id,
+      productId: product.id,
+      quantity,
+      selectedColor,
+      selectedSize,
+    };
+
+    setCartItems((prev) =>
+      prev.some((item) => item.id === id)
+        ? prev.map((item) =>
+            item.id === id
+              ? { ...item, quantity: item.quantity + quantity }
+              : item,
+          )
+        : [...prev, newItem],
+    );
+
+    toast({
+      title: exists ? "به‌روزرسانی سبد خرید" : "افزودن به سبد خرید",
+      description: exists
+        ? `تعداد ${product.name} افزایش یافت`
+        : `${product.name} به سبد خرید اضافه شد`,
+    });
   };
 
-  const handleAddToCart = (product: Product, quantity: number = 1, selectedColor?: string, selectedSize?: string) => {
-    setCartItems(prev => {
-      const existingItem = prev.find(item => 
-        item.id === product.id && 
-        item.selectedColor === selectedColor && 
-        item.selectedSize === selectedSize
-      );
+  const handleViewProduct = (product: Product) => {
+    setSelectedProduct(product);
+    setCurrentPage("product-detail");
+  };
 
-      if (existingItem) {
-        toast({
-          title: 'به‌روزرسانی سبد خرید',
-          description: `تعداد ${product.name} افزایش یافت`,
-        });
-        return prev.map(item =>
-          item.id === product.id && 
-          item.selectedColor === selectedColor && 
-          item.selectedSize === selectedSize
-            ? { ...item, quantity: item.quantity + quantity }
-            : item
-        );
-      } else {
-        toast({
-          title: 'افزودن به سبد خرید',
-          description: `${product.name} به سبد خرید اضافه شد`,
-        });
-        return [...prev, { 
-          ...product, 
-          quantity, 
-          selectedColor, 
-          selectedSize 
-        }];
-      }
+  // دکمه‌ی «افزودن» روی کارت: محصول چندتنوعی اول باید رنگ و سایزش انتخاب شود
+  const handleCardAdd = (product: Product) => {
+    if ((product.variantsCount ?? 0) > 1) {
+      handleViewProduct(product);
+      return;
+    }
+    handleAddToCart(product);
+  };
+
+  const handleRemoveFromCart = (id: number) => {
+    const item = cartItems.find((i) => i.id === id);
+    setCartItems((prev) => prev.filter((i) => i.id !== id));
+    toast({
+      title: "حذف از سبد خرید",
+      description: `${item?.name} از سبد خرید حذف شد`,
+      variant: "destructive",
     });
   };
 
@@ -95,100 +116,71 @@ const Index = () => {
       handleRemoveFromCart(id);
       return;
     }
-    setCartItems(prev =>
-      prev.map(item =>
-        item.id === id ? { ...item, quantity } : item
-      )
+    setCartItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, quantity } : item)),
     );
   };
 
-  const handleRemoveFromCart = (id: number) => {
-    const item = cartItems.find(item => item.id === id);
-    setCartItems(prev => prev.filter(item => item.id !== id));
-    toast({
-      title: 'حذف از سبد خرید',
-      description: `${item?.name} از سبد خرید حذف شد`,
-      variant: 'destructive',
-    });
-  };
-
   const handleToggleFavorite = (id: number) => {
-    const product = products.find(p => p.id === id);
-    setFavorites(prev => {
-      const isFavorite = prev.includes(id);
-      toast({
-        title: isFavorite ? 'حذف از علاقمندی‌ها' : 'افزودن به علاقمندی‌ها',
-        description: `${product?.name} ${isFavorite ? 'از علاقمندی‌ها حذف شد' : 'به علاقمندی‌ها اضافه شد'}`,
-      });
-      return isFavorite
-        ? prev.filter(favId => favId !== id)
-        : [...prev, id];
+    const product = products.find((p) => p.id === id);
+    const isFavorite = favorites.includes(id);
+    setFavorites((prev) =>
+      isFavorite ? prev.filter((favId) => favId !== id) : [...prev, id],
+    );
+    toast({
+      title: isFavorite ? "حذف از علاقمندی‌ها" : "افزودن به علاقمندی‌ها",
+      description: `${product?.name} ${isFavorite ? "از علاقمندی‌ها حذف شد" : "به علاقمندی‌ها اضافه شد"}`,
     });
-  };
-
-  const handleCartClick = () => {
-    setCurrentPage('cart');
-  };
-
-  const handleViewProduct = (product: Product) => {
-    setSelectedProduct(product);
-    setCurrentPage('product-detail');
   };
 
   const handleBackToProducts = () => {
     setSelectedProduct(null);
-    setCurrentPage('products');
+    setCurrentPage("products");
   };
 
-  const handleUserIconClick = () => {
-    setCurrentPage('profile');
+  const handleSaveProfile = (info: {
+    name: string;
+    phone: string;
+    email: string;
+  }) => {
+    console.log("Saving profile:", info); // هنوز API ندارد
+    setCurrentPage("profile");
   };
 
-  const handleSaveProfile = (info: { name: string; phone: string; email: string }) => {
-    // In a real app, this would save to backend
-    console.log('Saving profile:', info);
-    setCurrentPage('profile');
-  };
-
-  const handleSignOut = () => {
-    // In a real app, this would clear auth state
-    console.log('Signing out');
-  };
-
-  // Calculate counts
   const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const favoritesCount = favorites.length;
 
+  // کارت‌ها و عملیات مشترک صفحه‌های محصول
+  const listProps = {
+    products,
+    favorites,
+    onToggleFavorite: handleToggleFavorite,
+    onAddToCart: handleCardAdd,
+    onViewProduct: handleViewProduct,
+  };
 
-  // Render current page
   const renderCurrentPage = () => {
     switch (currentPage) {
-      case 'home':
+      case "home":
         return (
           <HomePage
-            products={products}
-            favorites={favorites}
-            onToggleFavorite={handleToggleFavorite}
-            onAddToCart={handleAddToCart}
-            onViewProduct={handleViewProduct}
+            {...listProps}
+            categories={categories}
             onCategorySelect={setSelectedCategory}
             onPageChange={setCurrentPage}
           />
         );
-      case 'products':
+      case "products":
         return (
           <ProductsPage
-            products={products}
-            favorites={favorites}
-            onToggleFavorite={handleToggleFavorite}
-            onAddToCart={handleAddToCart}
-            onViewProduct={handleViewProduct}
+            {...listProps}
+            categories={categories}
             searchQuery={searchQuery}
             selectedCategory={selectedCategory}
             onCategoryChange={setSelectedCategory}
           />
         );
-      case 'cart':
+      case "cart":
         return (
           <CartPage
             cartItems={cartItems}
@@ -197,70 +189,41 @@ const Index = () => {
             onPageChange={setCurrentPage}
           />
         );
-      case 'favorites':
-        return (
-          <FavoritesPage
-            products={products}
-            favorites={favorites}
-            onToggleFavorite={handleToggleFavorite}
-            onAddToCart={handleAddToCart}
-            onViewProduct={handleViewProduct}
-            onPageChange={setCurrentPage}
-          />
-        );
-      case 'profile':
+      case "favorites":
+        return <FavoritesPage {...listProps} onPageChange={setCurrentPage} />;
+      case "profile":
         return (
           <ProfilePage
             cartCount={cartCount}
             favoritesCount={favoritesCount}
-            userInfo={{
-              name: 'کاربر',
-              phone: '09123456789',
-              email: 'user@example.com'
-            }}
-            onEditProfile={() => setCurrentPage('edit-profile')}
-            onViewAddresses={() => setCurrentPage('addresses')}
-            onViewOrderHistory={() => setCurrentPage('order-history')}
-            onSignOut={handleSignOut}
+            userInfo={USER_INFO}
+            onEditProfile={() => setCurrentPage("edit-profile")}
+            onViewAddresses={() => setCurrentPage("addresses")}
+            onViewOrderHistory={() => setCurrentPage("order-history")}
+            onSignOut={() => console.log("Signing out")}
           />
         );
-      case 'edit-profile':
+      case "edit-profile":
         return (
           <EditProfilePage
-            onBack={() => setCurrentPage('profile')}
-            userInfo={{
-              name: 'کاربر',
-              phone: '09123456789',
-              email: 'user@example.com'
-            }}
+            onBack={() => setCurrentPage("profile")}
+            userInfo={USER_INFO}
             onSave={handleSaveProfile}
           />
         );
-      case 'addresses':
-        return (
-          <AddressesPage
-            onBack={() => setCurrentPage('profile')}
-          />
-        );
-      case 'order-history':
-        return (
-          <OrderHistoryPage
-            onBack={() => setCurrentPage('profile')}
-          />
-        );
-      case 'about':
-        return (
-          <AboutPage
-            onBack={() => setCurrentPage('home')}
-          />
-        );
-      case 'product-detail':
+      case "addresses":
+        return <AddressesPage onBack={() => setCurrentPage("profile")} />;
+      case "order-history":
+        return <OrderHistoryPage onBack={() => setCurrentPage("profile")} />;
+      case "about":
+        return <AboutPage onBack={() => setCurrentPage("home")} />;
+      case "product-detail":
         return selectedProduct ? (
-          <ProductDetailPage
+          <ProductDetailContainer
             product={selectedProduct}
             isFavorite={favorites.includes(selectedProduct.id)}
             onToggleFavorite={handleToggleFavorite}
-            onAddToCart={(product, quantity, color, size) => handleAddToCart(product, quantity, color, size)}
+            onAddToCart={handleAddToCart}
             onBackToProducts={handleBackToProducts}
           />
         ) : null;
@@ -269,19 +232,44 @@ const Index = () => {
     }
   };
 
+  const renderContent = () => {
+    if (loading) {
+      return (
+        <div className="text-center py-12">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">بارگیری محصولات...</p>
+        </div>
+      );
+    }
+    if (error) {
+      return (
+        <div className="text-center py-12">
+          <p className="mb-4">{error}</p>
+          <button
+            onClick={() => window.location.reload()}
+            className="text-primary font-medium"
+          >
+            تلاش دوباره
+          </button>
+        </div>
+      );
+    }
+    return renderCurrentPage();
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <Header
         isDark={isDark}
-        onThemeToggle={handleThemeToggle}
+        onThemeToggle={() => setIsDark(!isDark)}
         cartCount={cartCount}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        onCartClick={handleCartClick}
-        onUserClick={handleUserIconClick}
+        onCartClick={() => setCurrentPage("cart")}
+        onUserClick={() => setCurrentPage("profile")}
         userName="کاربر"
       />
-      
+
       <Navigation
         currentPage={currentPage}
         onPageChange={setCurrentPage}
@@ -290,14 +278,7 @@ const Index = () => {
       />
 
       <main className="container px-4 py-8 pb-20 md:pb-8">
-        {productsLoading ? (
-          <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-            <p className="text-muted-foreground">بارگیری محصولات...</p>
-          </div>
-        ) : (
-          renderCurrentPage()
-        )}
+        {renderContent()}
       </main>
     </div>
   );

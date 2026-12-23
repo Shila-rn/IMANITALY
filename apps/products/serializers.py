@@ -88,25 +88,13 @@ class VariantImageSerializer(serializers.ModelSerializer):
 # ---------------------------------
 
 class VariantAttributeSerializer(serializers.ModelSerializer):
-
-    attribute_name = serializers.CharField(
-        source='attribute.name',
-        read_only=True
-    )
-
-    value = serializers.CharField(
-        source='value.value',
-        read_only=True
-    )
+    attribute_name = serializers.CharField(source='attribute.name', read_only=True)
+    attribute_slug = serializers.CharField(source='attribute.slug', read_only=True)
+    value = serializers.CharField(source='value.value', read_only=True)
 
     class Meta:
         model = VariantAttribute
-        fields = (
-            'id',
-            'attribute_name',
-            'value',
-        )
-
+        fields = ('id', 'attribute_name', 'attribute_slug', 'value')
 
 # ---------------------------------
 # Product Variants
@@ -151,48 +139,54 @@ class ProductVariantSerializer(serializers.ModelSerializer):
 # ---------------------------------
 
 class ProductListSerializer(serializers.ModelSerializer):
-
     category = CategorySerializer(read_only=True)
     brand = BrandSerializer(read_only=True)
-
     primary_image = serializers.SerializerMethodField()
+    price = serializers.SerializerMethodField()
+    original_price = serializers.SerializerMethodField()
+    is_available = serializers.SerializerMethodField()
+    default_variant_id = serializers.SerializerMethodField()
+    variants_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
         fields = (
-            'id',
-            'name',
-            'slug',
-            'short_description',
-            'category',
-            'brand',
-            'primary_image',
-            'is_featured',
+            'id', 'name', 'slug', 'short_description', 'category', 'brand',
+            'primary_image', 'is_featured', 'price', 'original_price',
+            'is_available', 'default_variant_id', 'variants_count',
         )
 
-    
+    def _cheapest(self, obj):
+        # variants در view فقط فعال‌ها prefetch شده‌اند
+        variants = list(obj.variants.all())
+        in_stock = [v for v in variants if v.stock > 0]
+        return min(in_stock or variants, key=lambda v: v.final_price, default=None)
+
+    def get_price(self, obj):
+        v = self._cheapest(obj)
+        return str(v.final_price) if v else None
+
+    def get_original_price(self, obj):
+        v = self._cheapest(obj)
+        return str(v.price) if v and v.final_price < v.price else None
+
+    def get_is_available(self, obj):
+        return any(v.stock > 0 for v in obj.variants.all())
+
+    def get_default_variant_id(self, obj):
+        v = self._cheapest(obj)
+        return v.id if v else None
+
+    def get_variants_count(self, obj):
+        return len(obj.variants.all())
+
     def get_primary_image(self, obj):
-
         images = list(obj.images.all())
-
-        image = next(
-            (item for item in images if item.is_primary),
-            None
-        )
-
-        if image is None and images:
-            image = images[0]
-
+        image = next((i for i in images if i.is_primary), images[0] if images else None)
         if image is None:
             return None
-
         request = self.context.get('request')
-
-        if request:
-            return request.build_absolute_uri(image.image.url)
-
-        return image.image.url
-
+        return request.build_absolute_uri(image.image.url) if request else image.image.url
 
 
 # ---------------------------------

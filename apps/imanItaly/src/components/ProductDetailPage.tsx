@@ -1,51 +1,77 @@
-
-import { useState } from 'react';
-import { ArrowLeft, Heart, ShoppingCart, Star, Minus, Plus } from 'lucide-react';
-import { Product } from './ProductCard';
-import ImagePlaceholder from './ImagePlaceholder';
+import { useState } from "react";
+import { ArrowLeft, Heart, ShoppingCart, Minus, Plus } from "lucide-react";
+import { Product } from "./ProductCard";
+import ImagePlaceholder from "./ImagePlaceholder";
 
 interface ProductDetailPageProps {
   product: Product;
   isFavorite: boolean;
   onToggleFavorite: (id: number) => void;
-  onAddToCart: (product: Product, quantity: number, selectedColor?: string, selectedSize?: string) => void;
+  onAddToCart: (
+    product: Product,
+    quantity: number,
+    selectedColor?: string,
+    selectedSize?: string,
+  ) => void;
   onBackToProducts: () => void;
 }
 
-const ProductDetailPage = ({ 
-  product, 
-  isFavorite, 
-  onToggleFavorite, 
-  onAddToCart, 
-  onBackToProducts 
+const ProductDetailPage = ({
+  product,
+  isFavorite,
+  onToggleFavorite,
+  onAddToCart,
+  onBackToProducts,
 }: ProductDetailPageProps) => {
-  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [selectedColor, setSelectedColor] = useState(product.colors?.[0]?.name || '');
-  const [selectedSize, setSelectedSize] = useState(product.sizes?.[0] || '');
+  const variants = product.variants ?? [];
+  const [variantId, setVariantId] = useState(
+    () => (variants.find((v) => v.stock > 0) ?? variants[0])?.id,
+  );
+  const [imageIndex, setImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
 
-  const images = product.images || [product.image];
-  const discountPercent = product.originalPrice 
-    ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
+  const variant = variants.find((v) => v.id === variantId);
+  const images = [...(variant?.images ?? []), ...(product.images ?? [])];
+  const price = variant?.price ?? product.price;
+  const originalPrice = variant?.originalPrice;
+  const stock = variant?.stock ?? 0;
+  const discountPercent = originalPrice
+    ? Math.round(((originalPrice - price) / originalPrice) * 100)
     : 0;
 
-  const handleAddToCart = () => {
-    onAddToCart(product, quantity, selectedColor, selectedSize);
+  // ترکیبی را انتخاب می‌کند که واقعاً وجود دارد
+  const choose = (key: "color" | "size", value: string) => {
+    const other = key === "color" ? "size" : "color";
+    const next =
+      variants.find((v) => v[key] === value && v[other] === variant?.[other]) ??
+      variants.find((v) => v[key] === value);
+    if (!next) return;
+    setVariantId(next.id);
+    setImageIndex(0);
+    setQuantity(1);
   };
 
-  const handleQuantityChange = (newQuantity: number) => {
-    if (newQuantity >= 1) {
-      setQuantity(newQuantity);
-    }
-  };
+  const handleAddToCart = () =>
+    onAddToCart(
+      {
+        ...product,
+        price,
+        originalPrice,
+        variantId: variant?.id,
+        image: images[0] ?? "",
+      },
+      quantity,
+      variant?.color,
+      variant?.size,
+    );
 
   return (
     <div className="animate-fade-in">
-      {/* Header */}
       <div className="flex items-center gap-4 mb-6">
         <button
           onClick={onBackToProducts}
-          className="h-10 w-10 rounded-full border bg-background hover:bg-accent transition-colors flex items-center justify-center hover-scale"
+          className="h-10 w-10 rounded-full border bg-background hover:bg-accent flex items-center justify-center hover-scale"
+          aria-label="بازگشت"
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
@@ -53,52 +79,39 @@ const ProductDetailPage = ({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Image Gallery */}
         <div className="space-y-4">
-          {/* Main Image */}
           <div className="relative aspect-square rounded-xl overflow-hidden bg-muted">
             <ImagePlaceholder
-              src={images[selectedImageIndex]}
+              src={images[imageIndex] ?? ""}
               alt={product.name}
               className="h-full w-full object-cover"
             />
-            
-            {/* Badges */}
-            <div className="absolute top-4 left-4 flex flex-col gap-2">
-              {product.isOnSale && (
-                <span className="bg-red-500 text-white px-3 py-1 rounded-full text-sm font-bold">
-                  {discountPercent}% تخفیف
-                </span>
-              )}
-              {product.isBestSeller && (
-                <span className="bg-green-500 text-white px-3 py-1 rounded-full text-sm font-bold">
-                  پرفروش
-                </span>
-              )}
-            </div>
-
-            {/* Favorite Button */}
+            {discountPercent > 0 && (
+              <span className="absolute top-4 left-4 bg-red-500 text-white px-3 py-1 rounded-full text-sm font-bold">
+                {discountPercent}% تخفیف
+              </span>
+            )}
             <button
               onClick={() => onToggleFavorite(product.id)}
-              className="absolute top-4 right-4 h-10 w-10 rounded-full bg-background/80 backdrop-blur flex items-center justify-center hover:bg-background transition-colors hover-scale"
+              className="absolute top-4 right-4 h-10 w-10 rounded-full bg-background/80 backdrop-blur flex items-center justify-center hover-scale"
+              aria-label="علاقمندی"
             >
-              <Heart 
-                className={`h-5 w-5 transition-colors ${
-                  isFavorite ? 'fill-red-500 text-red-500' : 'text-muted-foreground'
-                }`} 
+              <Heart
+                className={`h-5 w-5 ${isFavorite ? "fill-red-500 text-red-500" : "text-muted-foreground"}`}
               />
             </button>
           </div>
 
-          {/* Thumbnail Images */}
           {images.length > 1 && (
             <div className="flex gap-2 overflow-x-auto">
               {images.map((image, index) => (
                 <button
-                  key={index}
-                  onClick={() => setSelectedImageIndex(index)}
-                  className={`flex-shrink-0 aspect-square w-20 rounded-lg overflow-hidden border-2 transition-colors ${
-                    selectedImageIndex === index ? 'border-primary' : 'border-transparent'
+                  key={image}
+                  onClick={() => setImageIndex(index)}
+                  className={`flex-shrink-0 aspect-square w-20 rounded-lg overflow-hidden border-2 ${
+                    imageIndex === index
+                      ? "border-primary"
+                      : "border-transparent"
                   }`}
                 >
                   <ImagePlaceholder
@@ -112,86 +125,70 @@ const ProductDetailPage = ({
           )}
         </div>
 
-        {/* Product Info */}
         <div className="space-y-6">
           <div>
             <h2 className="text-3xl font-bold mb-2">{product.name}</h2>
-            <div className="flex items-center gap-2 mb-4">
-              <div className="flex items-center gap-1">
-                <Star className="h-5 w-5 fill-yellow-400 text-yellow-400" />
-                <span className="font-medium">{product.rating}</span>
-              </div>
-              <span className="text-muted-foreground">•</span>
-              <span className="text-sm text-muted-foreground">کد محصول: {product.id}</span>
-            </div>
+            <span className="text-sm text-muted-foreground">
+              کد محصول: {product.id}
+            </span>
           </div>
 
-          {/* Price */}
           <div className="flex items-center gap-3">
             <span className="text-3xl font-bold text-primary">
-              {product.price.toLocaleString('fa-IR')} تومان
+              {price.toLocaleString("fa-IR")} تومان
             </span>
-            {product.originalPrice && (
+            {originalPrice && (
               <span className="text-lg text-muted-foreground line-through">
-                {product.originalPrice.toLocaleString('fa-IR')}
+                {originalPrice.toLocaleString("fa-IR")}
               </span>
             )}
           </div>
 
-          {/* Description */}
           {product.description && (
             <div>
               <h3 className="text-lg font-bold mb-2">توضیحات</h3>
-              <p className="text-muted-foreground leading-relaxed">{product.description}</p>
+              <p className="text-muted-foreground leading-relaxed">
+                {product.description}
+              </p>
             </div>
           )}
 
-          {/* Material */}
-          {product.material && (
-            <div>
-              <h3 className="text-lg font-bold mb-2">جنس</h3>
-              <p className="text-muted-foreground">{product.material}</p>
-            </div>
-          )}
-
-          {/* Color Selection */}
-          {product.colors && product.colors.length > 0 && (
+          {!!product.colors?.length && (
             <div>
               <h3 className="text-lg font-bold mb-3">رنگ:</h3>
               <div className="flex gap-3">
                 {product.colors.map((color) => (
                   <button
                     key={color.name}
-                    onClick={() => setSelectedColor(color.name)}
-                    className={`relative w-10 h-10 rounded-full border-2 transition-all ${
-                      selectedColor === color.name ? 'border-primary scale-110' : 'border-border'
+                    onClick={() => choose("color", color.name)}
+                    className={`w-10 h-10 rounded-full border-2 transition-all ${
+                      variant?.color === color.name
+                        ? "border-primary scale-110"
+                        : "border-border"
                     }`}
                     style={{ backgroundColor: color.value }}
                     aria-label={color.name}
-                  >
-                    {selectedColor === color.name && (
-                      <div className="absolute inset-0 rounded-full bg-white/20"></div>
-                    )}
-                  </button>
+                  />
                 ))}
               </div>
-              <p className="text-sm text-muted-foreground mt-2">انتخاب شده: {selectedColor}</p>
+              <p className="text-sm text-muted-foreground mt-2">
+                انتخاب شده: {variant?.color}
+              </p>
             </div>
           )}
 
-          {/* Size Selection */}
-          {product.sizes && product.sizes.length > 0 && (
+          {!!product.sizes?.length && (
             <div>
               <h3 className="text-lg font-bold mb-3">سایز:</h3>
-              <div className="flex gap-2">
+              <div className="flex gap-2 flex-wrap">
                 {product.sizes.map((size) => (
                   <button
                     key={size}
-                    onClick={() => setSelectedSize(size)}
-                    className={`px-4 py-2 rounded-lg border transition-colors ${
-                      selectedSize === size 
-                        ? 'bg-primary text-primary-foreground border-primary' 
-                        : 'bg-background border-border hover:bg-accent'
+                    onClick={() => choose("size", size)}
+                    className={`px-4 py-2 rounded-lg border ${
+                      variant?.size === size
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-background hover:bg-accent"
                     }`}
                   >
                     {size}
@@ -201,33 +198,36 @@ const ProductDetailPage = ({
             </div>
           )}
 
-          {/* Quantity */}
           <div>
             <h3 className="text-lg font-bold mb-3">تعداد:</h3>
             <div className="flex items-center gap-3">
               <button
-                onClick={() => handleQuantityChange(quantity - 1)}
-                className="h-10 w-10 rounded-lg border bg-background hover:bg-accent transition-colors flex items-center justify-center"
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                className="h-10 w-10 rounded-lg border bg-background hover:bg-accent flex items-center justify-center"
+                aria-label="کم کردن"
               >
                 <Minus className="h-4 w-4" />
               </button>
-              <span className="text-lg font-medium min-w-[2rem] text-center">{quantity}</span>
+              <span className="text-lg font-medium min-w-[2rem] text-center">
+                {quantity}
+              </span>
               <button
-                onClick={() => handleQuantityChange(quantity + 1)}
-                className="h-10 w-10 rounded-lg border bg-background hover:bg-accent transition-colors flex items-center justify-center"
+                onClick={() => setQuantity((q) => Math.min(stock || 1, q + 1))}
+                className="h-10 w-10 rounded-lg border bg-background hover:bg-accent flex items-center justify-center"
+                aria-label="زیاد کردن"
               >
                 <Plus className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          {/* Add to Cart Button */}
           <button
             onClick={handleAddToCart}
-            className="w-full bg-primary text-primary-foreground hover:bg-primary/90 py-3 rounded-lg font-bold text-lg transition-colors flex items-center justify-center gap-3 hover-scale"
+            disabled={stock === 0}
+            className="w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 py-3 rounded-lg font-bold text-lg flex items-center justify-center gap-3 hover-scale"
           >
             <ShoppingCart className="h-5 w-5" />
-            افزودن به سبد خرید
+            {stock === 0 ? "ناموجود" : "افزودن به سبد خرید"}
           </button>
         </div>
       </div>
@@ -236,4 +236,3 @@ const ProductDetailPage = ({
 };
 
 export default ProductDetailPage;
-

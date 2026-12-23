@@ -93,7 +93,7 @@ class VariantImageInline(admin.TabularInline):
 class ProductVariantInline(admin.StackedInline):
     model = ProductVariant
     extra = 1
-    show_change_link = False
+    show_change_link = True
     readonly_fields = ('created_at', 'updated_at')
 
     fields = (
@@ -107,10 +107,7 @@ class ProductVariantInline(admin.StackedInline):
         'updated_at',
     )
 
-    inlines = [
-        VariantAttributeInline,
-        VariantImageInline,
-    ]
+    
 
 
 # =====================================
@@ -151,3 +148,22 @@ class ProductAdmin(admin.ModelAdmin):
         ProductImageInline,
         ProductVariantInline,
     ]
+
+
+
+@admin.register(ProductVariant)
+class ProductVariantAdmin(admin.ModelAdmin):
+    list_display = ('sku', 'product', 'price', 'stock', 'is_active')
+    search_fields = ('sku', 'product__name')
+    inlines = [VariantAttributeInline, VariantImageInline]
+
+
+@admin.register(Attribute)
+class AttributeAdmin(admin.ModelAdmin):
+    list_display = ('name', 'slug')
+    prepopulated_fields = {'slug': ('name',)}
+
+
+@admin.register(AttributeValue)
+class AttributeValueAdmin(admin.ModelAdmin):
+    list_display = ('attribute', 'value')
