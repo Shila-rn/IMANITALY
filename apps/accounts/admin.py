@@ -4,14 +4,20 @@ from django.contrib.auth.admin import UserAdmin
 from .models import User, Address
 from .forms import CustomUserChangeForm, CustomUserCreationForm
 
+
 class AddressInline(admin.TabularInline):
     model = Address
     extra = 0
+
     fields = (
         'title',
         'receiver_name',
         'receiver_phone',
+        'country',
         'city',
+        'street',
+        'postal_code',
+        'unit',
         'is_default',
     )
 
@@ -82,6 +88,7 @@ class CustomUserAdmin(UserAdmin):
     inlines = [AddressInline]
 
 
+
 @admin.register(Address)
 class AddressAdmin(admin.ModelAdmin):
 
@@ -89,8 +96,9 @@ class AddressAdmin(admin.ModelAdmin):
         'id',
         'user',
         'title',
-        'city',
         'receiver_name',
+        'receiver_phone',
+        'city',
         'is_default',
         'created_at',
     )

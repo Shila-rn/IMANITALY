@@ -141,3 +141,65 @@ class PasswordChangeSerializer(serializers.Serializer):
             })
 
         return attrs
+
+class AddressSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Address
+
+        fields = [
+            'id',
+            'title',
+            'receiver_name',
+            'receiver_phone',
+            'country',
+            'city',
+            'street',
+            'postal_code',
+            'unit',
+            'is_default',
+            'created_at',
+            'updated_at',
+        ]
+
+        read_only_fields = [
+            'id',
+            'created_at',
+            'updated_at',
+        ]
+
+    def validate_receiver_phone(self, value):
+
+        if not value.strip():
+            raise serializers.ValidationError(
+                'Receiver phone cannot be empty.'
+            )
+
+        return value
+
+    def validate_is_default(self, value):
+
+        if not value:
+            return value
+
+        request = self.context.get('request')
+
+        if not request or not request.user.is_authenticated:
+            return value
+
+        queryset = Address.objects.filter(
+            user=request.user,
+            is_default=True
+        )
+
+        if self.instance:
+            queryset = queryset.exclude(
+                pk=self.instance.pk
+            )
+
+        if queryset.exists():
+            raise serializers.ValidationError(
+                'You already have a default address.'
+            )
+
+        return value

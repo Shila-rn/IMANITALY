@@ -31,22 +31,26 @@ ALLOWED_HOSTS = []
 # Application definition
 
 INSTALLED_APPS = [
+    'django_daisy',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.humanize',
 
     'rest_framework',
     'django_filters',
 
     'apps.accounts.apps.AccountsConfig', 
+    'apps.products.apps.ProductsConfig',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.locale.LocaleMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -110,9 +114,8 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
-
-TIME_ZONE = 'UTC'
+LANGUAGE_CODE = 'fa'
+TIME_ZONE = 'Asia/Tehran'
 
 USE_I18N = True
 
@@ -148,10 +151,26 @@ REST_FRAMEWORK = {
     'DEFAULT_PAGINATION_CLASS': (
         'rest_framework.pagination.PageNumberPagination'
     ),
-
-    'PAGE_SIZE': 10,
+    'PAGE_SIZE': 12,
 }
 
 
+AUTH_USER_MODEL = 'accounts.User'
 
-AUTH_USER_MODEL = 'acoounts.User'
+
+DAISY_SETTINGS = {
+    'SITE_TITLE': 'مدیریت فروشگاه',
+    'SITE_HEADER': 'پنل مدیریت فروشگاه',
+    'INDEX_TITLE': 'داشبورد مدیریت',
+
+    'DEFAULT_THEME': 'light',
+    'DEFAULT_THEME_DARK': 'dark',
+    'SHOW_THEME_SELECTOR': True,
+
+    'THEME_LIST': [
+        {'name': 'روشن', 'value': 'light'},
+        {'name': 'تیره', 'value': 'dark'},
+        {'name': 'زمردی', 'value': 'emerald'},
+        {'name': 'شرکتی', 'value': 'corporate'},
+    ],
+}
