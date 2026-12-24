@@ -42,6 +42,8 @@ INSTALLED_APPS = [
 
     'rest_framework',
     'django_filters',
+    'apps.orders',
+
 
     'apps.accounts.apps.AccountsConfig', 
     'apps.products.apps.ProductsConfig',
@@ -175,3 +177,9 @@ DAISY_SETTINGS = {
         {'name': 'شرکتی', 'value': 'corporate'},
     ],
 }
+
+
+
+ZIBAL_MERCHANT = 'zibal'  # سندباکس؛ بعداً کد مرچنت خودتان
+FRONTEND_URL = 'http://localhost:5173'
+PAYMENT_CALLBACK_URL = f'{FRONTEND_URL}/api/orders/payment/callback/'  # از پروکسی Vite رد می‌شود

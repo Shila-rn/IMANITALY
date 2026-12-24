@@ -272,6 +272,10 @@ class ProductVariant(models.Model):
         default=DiscountType.NONE
     )
 
+    color = models.CharField('Color name', max_length=50, blank=True)
+    color_code = models.CharField('Color', max_length=7, default='#000000')
+    size = models.CharField(max_length=30, blank=True)
+
     discount_value = models.DecimalField(
         max_digits=14,
         decimal_places=2,

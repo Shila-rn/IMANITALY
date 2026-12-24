@@ -1,6 +1,6 @@
 
 from django.contrib import admin
-
+from django import forms
 from .models import (
     Category,
     Brand,
@@ -89,6 +89,12 @@ class VariantImageInline(admin.TabularInline):
 # =====================================
 # Product Variants Inline
 # =====================================
+class ProductVariantForm(forms.ModelForm):
+    class Meta:
+        model = ProductVariant
+        fields = '__all__'
+        widgets = {'color_code': forms.TextInput(attrs={'type': 'color'})}
+
 
 class ProductVariantInline(admin.StackedInline):
     model = ProductVariant
@@ -96,15 +102,11 @@ class ProductVariantInline(admin.StackedInline):
     show_change_link = True
     readonly_fields = ('created_at', 'updated_at')
 
+    form = ProductVariantForm
     fields = (
-        'sku',
-        'price',
-        'discount_type',
-        'discount_value',
-        'stock',
-        'is_active',
-        'created_at',
-        'updated_at',
+        'sku', 'color', 'color_code', 'size',
+        'price', 'discount_type', 'discount_value',
+        'stock', 'is_active', 'created_at', 'updated_at',
     )
 
     
@@ -153,6 +155,7 @@ class ProductAdmin(admin.ModelAdmin):
 
 @admin.register(ProductVariant)
 class ProductVariantAdmin(admin.ModelAdmin):
+    form = ProductVariantForm
     list_display = ('sku', 'product', 'price', 'stock', 'is_active')
     search_fields = ('sku', 'product__name')
     inlines = [VariantAttributeInline, VariantImageInline]

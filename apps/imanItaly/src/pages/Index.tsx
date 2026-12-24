@@ -3,7 +3,9 @@ import Header from "../components/Header";
 import Navigation from "../components/Navigation";
 import HomePage from "../components/HomePage";
 import ProductsPage from "../components/ProductsPage";
-import CartPage, { CartItem } from "../components/CartPage";
+import CartPage from "../components/CartPage";
+import CheckoutPage from "../components/CheckoutPage";
+import { useCart } from "../hooks/useCart";
 import FavoritesPage from "../components/FavoritesPage";
 import ProfilePage from "../components/ProfilePage";
 import ProductDetailContainer from "../components/ProductDetailContainer";
@@ -29,11 +31,16 @@ const Index = () => {
   // داده‌ها از بک‌اند
   const { products, categories, loading, error } = useCatalog();
 
-  const [currentPage, setCurrentPage] = useState("home");
+  // نتیجه‌ی برگشت از درگاه: ?payment=success&order=12
+  const [payment] = useState(() => new URLSearchParams(window.location.search));
+  const [currentPage, setCurrentPage] = useState(
+    payment.has("payment") ? "payment-result" : "home",
+  );
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const cart = useCart();
+  const cartItems = cart.items;
   const [favorites, setFavorites] = useState<number[]>([]);
   const { toast } = useToast();
 
@@ -42,12 +49,11 @@ const Index = () => {
     localStorage.setItem("theme", isDark ? "dark" : "light");
   }, [isDark]);
 
-  const handleAddToCart = (
-    product: Product,
-    quantity = 1,
-    selectedColor?: string,
-    selectedSize?: string,
-  ) => {
+  const showError = (e: Error) =>
+    toast({ title: "خطا", description: e.message, variant: "destructive" });
+
+  // رنگ و سایز از روی شناسه‌ی تنوع در سرور مشخص می‌شود
+  const handleAddToCart = async (product: Product, quantity = 1) => {
     if (!product.variantId) {
       toast({
         title: "ناموجود",
@@ -56,36 +62,22 @@ const Index = () => {
       });
       return;
     }
-
-    // شناسه‌ی آیتم سبد همان شناسه‌ی تنوع است تا رنگ و سایزها قاطی نشوند
-    const id = product.variantId;
-    const exists = cartItems.some((item) => item.id === id);
-    const newItem = {
-      ...product,
-      id,
-      productId: product.id,
-      quantity,
-      selectedColor,
-      selectedSize,
-    };
-
-    setCartItems((prev) =>
-      prev.some((item) => item.id === id)
-        ? prev.map((item) =>
-            item.id === id
-              ? { ...item, quantity: item.quantity + quantity }
-              : item,
-          )
-        : [...prev, newItem],
-    );
-
-    toast({
-      title: exists ? "به‌روزرسانی سبد خرید" : "افزودن به سبد خرید",
-      description: exists
-        ? `تعداد ${product.name} افزایش یافت`
-        : `${product.name} به سبد خرید اضافه شد`,
-    });
+    try {
+      await cart.add(product.slug, product.variantId, quantity);
+      toast({
+        title: "افزودن به سبد خرید",
+        description: `${product.name} به سبد خرید اضافه شد`,
+      });
+    } catch (e) {
+      showError(e as Error);
+    }
   };
+
+  useEffect(() => {
+    if (payment.get("payment") === "success") cart.clear();
+    if (payment.has("payment"))
+      window.history.replaceState(null, "", window.location.pathname);
+  }, [payment]);
 
   const handleViewProduct = (product: Product) => {
     setSelectedProduct(product);
@@ -102,23 +94,11 @@ const Index = () => {
   };
 
   const handleRemoveFromCart = (id: number) => {
-    const item = cartItems.find((i) => i.id === id);
-    setCartItems((prev) => prev.filter((i) => i.id !== id));
-    toast({
-      title: "حذف از سبد خرید",
-      description: `${item?.name} از سبد خرید حذف شد`,
-      variant: "destructive",
-    });
+    cart.remove(id);
   };
 
   const handleUpdateQuantity = (id: number, quantity: number) => {
-    if (quantity === 0) {
-      handleRemoveFromCart(id);
-      return;
-    }
-    setCartItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, quantity } : item)),
-    );
+    cart.update(id, quantity);
   };
 
   const handleToggleFavorite = (id: number) => {
@@ -184,10 +164,35 @@ const Index = () => {
         return (
           <CartPage
             cartItems={cartItems}
+            error={null}
             onUpdateQuantity={handleUpdateQuantity}
             onRemoveFromCart={handleRemoveFromCart}
             onPageChange={setCurrentPage}
           />
+        );
+      case "checkout":
+        return (
+          <CheckoutPage cartItems={cartItems} onPageChange={setCurrentPage} />
+        );
+      case "payment-result":
+        return (
+          <div className="text-center py-12">
+            <p className="text-2xl font-bold mb-6">
+              {payment.get("payment") === "success"
+                ? `پرداخت موفق بود. سفارش شماره ${payment.get("order")} ثبت شد ✅`
+                : "پرداخت ناموفق بود. سبد خرید شما حفظ شده است."}
+            </p>
+            <button
+              onClick={() =>
+                setCurrentPage(
+                  payment.get("payment") === "success" ? "home" : "cart",
+                )
+              }
+              className="bg-primary text-primary-foreground px-8 py-3 rounded-lg"
+            >
+              ادامه
+            </button>
+          </div>
         );
       case "favorites":
         return <FavoritesPage {...listProps} onPageChange={setCurrentPage} />;

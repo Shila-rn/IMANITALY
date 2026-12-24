@@ -131,6 +131,9 @@ class ProductVariantSerializer(serializers.ModelSerializer):
             'is_active',
             'attributes',
             'images',
+            'color',
+            'color_code',
+            'size',
         )
 
 
@@ -255,6 +258,9 @@ class ProductVariantWriteSerializer(serializers.ModelSerializer):
             'discount_value',
             'stock',
             'is_active',
+            'color',
+            'color_code',
+            'size',
         )
         read_only_fields = ('id',)
 

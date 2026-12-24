@@ -31,7 +31,9 @@ interface ApiVariant {
   price: string;
   final_price: string;
   stock: number;
-  attributes: { attribute_slug: string; value: string }[];
+  color: string;
+  color_code: string;
+  size: string;
   images: ApiImage[];
 }
 
@@ -46,12 +48,6 @@ interface ApiDetailProduct {
   variants: ApiVariant[];
   is_featured: boolean;
 }
-
-// مدل بک‌اند کد رنگ ندارد؛ رنگ‌های خودتان را اینجا اضافه کنید
-const COLOR_HEX: Record<string, string> = {
-  مشکی: '#111111', سفید: '#ffffff', قرمز: '#dc2626', آبی: '#2563eb',
-  سرمه‌ای: '#1e3a5f', سبز: '#16a34a', طوسی: '#9ca3af', قهوه‌ای: '#78350f', کرم: '#f5e6c8',
-};
 
 const primaryFirst = (images: ApiImage[]) =>
   [...images].sort((a, b) => Number(b.is_primary) - Number(a.is_primary)).map((i) => i.image);
@@ -88,14 +84,13 @@ export async function getProduct(slug: string, signal?: AbortSignal): Promise<Pr
   const p = await apiGet<ApiDetailProduct>(`/products/${slug}/`, signal);
 
   const variants: Variant[] = p.variants.map((v) => {
-    const attr = (name: string) => v.attributes.find((a) => a.attribute_slug === name)?.value;
     return {
       id: v.id,
       price: Number(v.final_price),
       originalPrice: Number(v.final_price) < Number(v.price) ? Number(v.price) : undefined,
       stock: v.stock,
-      color: attr('color'),
-      size: attr('size'),
+      color: v.color || undefined,
+      size: v.size || undefined,
       images: primaryFirst(v.images),
     };
   });
@@ -117,7 +112,10 @@ export async function getProduct(slug: string, signal?: AbortSignal): Promise<Pr
     description: p.description || p.short_description,
     isBestSeller: p.is_featured,
     isAvailable: variants.some((v) => v.stock > 0),
-    colors: unique(variants.map((v) => v.color)).map((name) => ({ name, value: COLOR_HEX[name] ?? '#d1d5db' })),
+    colors: unique(variants.map((v) => v.color)).map((name) => ({
+      name,
+      value: p.variants.find((v) => v.color === name)!.color_code,
+    })),
     sizes: unique(variants.map((v) => v.size)),
     variants,
   };
